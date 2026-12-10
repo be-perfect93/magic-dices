@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Magic Dice – Prototype</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{height:100%;background:#0d1a12;font-family:"Segoe UI",Roboto,Arial,sans-serif;color:#fff;overflow-x:hidden}
+#app{position:relative;width:var(--aw);margin:0 auto;min-height:100%;background:#173d22;display:flex;flex-direction:column;overflow:hidden}
+#app.shake{animation:shake .35s}
+@keyframes shake{0%,100%{transform:none}20%{transform:translate(-6px,3px)}40%{transform:translate(5px,-3px)}60%{transform:translate(-4px,2px)}80%{transform:translate(3px,-1px)}}
+
+/* top bar */
+.top{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#0b0f0c;font-size:13px}
+.top .box{background:#1d2a22;border:1px solid #33463a;border-radius:8px;padding:3px 8px;display:flex;flex-direction:column;line-height:1.15}
+.top .box b{font-size:15px;color:#ffe27a}
+.top .lbl{font-size:10px;color:#9fb5a7;text-transform:uppercase;letter-spacing:.5px}
+.betbox{flex-direction:row!important;align-items:center;gap:6px}
+.betbox button{width:24px;height:24px;border-radius:6px;border:0;background:#3a5a45;color:#fff;font-weight:900;font-size:15px;cursor:pointer}
+.top .grow{flex:1}
+
+/* ladder */
+.ladderWrap{background:linear-gradient(#21402a,#18321f);padding:5px 8px 6px;border-bottom:2px solid #0d2013}
+.ladderHead{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#bfe0c8;margin-bottom:4px}
+.ladderHead .mulNow{font-size:14px;font-weight:900;color:#fff}
+.ladderHead .mulNow span{color:#ffd54a}
+#ladder{display:flex;gap:4px;overflow:hidden}
+.chip{flex:1;min-width:0;text-align:center;font-size:11px;font-weight:800;padding:4px 0;border-radius:6px;background:#0f2416;color:#6f8f78;border:1px solid #29452f;transition:all .3s}
+.chip.done{background:#2f5a3a;color:#cfe9d5}
+.chip.cur{background:linear-gradient(#ffe36b,#f0a51c);color:#4a2a00;border-color:#fff3b0;transform:scale(1.12);box-shadow:0 0 10px #ffcf4a}
+.chip.pulse{animation:pulse .6s}
+@keyframes pulse{50%{transform:scale(1.45)}}
+.prog{display:flex;gap:3px;margin-top:5px}
+.prog i{flex:1;height:6px;border-radius:3px;background:#3a5a42}
+.prog i.on{background:#7cff8f;box-shadow:0 0 6px #7cff8f}
+
+/* board */
+.boardWrap{position:relative;margin:6px 8px 0;height:calc(var(--ch)*var(--rows) + var(--peek));border-radius:10px;overflow:hidden;
+ background:
+  repeating-linear-gradient(90deg,rgba(0,0,0,.08) 0 1px,transparent 1px var(--cw)),
+  repeating-linear-gradient(0deg,rgba(0,0,0,.08) 0 1px,transparent 1px var(--ch)),
+  radial-gradient(ellipse at 50% 30%,#4f9a3a,#2d6b2a 60%,#1d4b1e);
+ box-shadow:inset 0 0 30px rgba(0,0,0,.5)}
+#board,#fxLayer{position:absolute;inset:0}
+#fxLayer{pointer-events:none;z-index:20}
+.frontLine{position:absolute;left:0;right:0;bottom:0;height:var(--ch);background:linear-gradient(transparent,rgba(255,80,60,.18));pointer-events:none}
+.ent{position:absolute;width:calc(var(--cw)*var(--w));height:calc(var(--ch)*var(--h,1));padding:4px;transition:top .36s cubic-bezier(.3,1.35,.6,1),transform .28s,opacity .28s;cursor:pointer}
+.ent.dying{transform:scale(.15) rotate(15deg);opacity:0;pointer-events:none}
+.card{position:relative;width:100%;height:100%;border-radius:10px;border:3px solid;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 rgba(0,0,0,.35),inset 0 0 14px rgba(0,0,0,.35);overflow:visible}
+.card .art{width:100%;height:100%;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 3px 2px rgba(0,0,0,.5))}
+.card .art svg,.card .art img{width:82%;height:82%;object-fit:contain}
+.c-knight{background:linear-gradient(#8a7a55,#4f4430);border-color:#c9b98a}
+.c-archer{background:linear-gradient(#7fb6d6,#3a6f8f);border-color:#cfe8f7}
+.card.grass{background:none;border:0;box-shadow:none;align-items:flex-end}
+.card.grass svg{width:80%;height:60%;opacity:.9}
+.ent.grass{pointer-events:none}
+.slash{position:absolute;width:calc(var(--cw)*1.2);height:7px;border-radius:4px;pointer-events:none;
+ background:linear-gradient(90deg,transparent,#fff 35%,#ffe9a0 65%,transparent);box-shadow:0 0 12px #fff,0 0 22px #ffd54a;animation:slash .32s ease-out forwards}
+@keyframes slash{0%{transform:translate(-50%,-50%) rotate(var(--r)) scaleX(0);opacity:1}55%{transform:translate(-50%,-50%) rotate(var(--r)) scaleX(1);opacity:1}100%{transform:translate(-50%,-50%) rotate(var(--r)) scaleX(1.15);opacity:0}}
+.spark{position:absolute;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;pointer-events:none;background:var(--c);box-shadow:0 0 8px var(--c);animation:spark .55s cubic-bezier(.2,.8,.4,1) forwards}
+@keyframes spark{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
+.c-blue{background:linear-gradient(#6f9fd6,#2c5487);border-color:#a9cdf3}
+.c-red{background:linear-gradient(#d0705b,#83302a);border-color:#f2b19f}
+.c-green{background:linear-gradient(#7cc06a,#3b7a33);border-color:#c4ecb5}
+.c-violet{background:linear-gradient(#a37ad6,#5a3a8f);border-color:#dbc3fb}
+.c-purple{background:linear-gradient(#b65fae,#6a2a6b);border-color:#f0b4ea}
+.c-gray{background:linear-gradient(#8a9bac,#4c5c6c);border-color:#d3dde6}
+.c-teal{background:linear-gradient(#4fb7a6,#1f6a62);border-color:#aef0e4}
+.card.chest{background:none;border:0;box-shadow:none}
+.card.chest svg{width:78%;height:92%;filter:drop-shadow(0 4px 3px rgba(0,0,0,.5))}
+.ent.chest .card{animation:chestGlow 1.6s infinite}
+.card.potion{background:none;border:0;box-shadow:none}
+.card.potion svg{width:70%;height:90%;filter:drop-shadow(0 4px 3px rgba(0,0,0,.5))}
+.ent.potion .card{animation:potionGlow 1.4s infinite}
+@keyframes potionGlow{50%{filter:drop-shadow(0 0 9px #ff5a6a)}}
+.c-dragon{background:linear-gradient(#c94a32,#6e1a12);border-color:#ffb199}
+.float.heal{color:#7cff8f}
+@keyframes chestGlow{50%{filter:drop-shadow(0 0 8px #ffe066)}}
+.hearts{position:absolute;bottom:-2px;left:0;right:0;text-align:center;font-size:11px;letter-spacing:1px;text-shadow:0 1px 0 #000}
+.cd{position:absolute;top:-5px;right:-5px;width:22px;height:22px;border-radius:50%;background:#b8211b;border:2px solid #fff;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 3px rgba(0,0,0,.5)}
+.cd.danger{background:#ff3b1f;animation:pulse .8s infinite}
+.atkTag{position:absolute;top:-5px;left:-5px;font-size:10px;font-weight:900;background:#000a;border-radius:6px;padding:1px 4px}
+.ent.target .card{outline:3px solid #ffe14a;outline-offset:1px;box-shadow:0 0 14px #ffe14a,0 4px 0 rgba(0,0,0,.35)}
+.ent.inactive .card{filter:brightness(.72) saturate(.8)}
+.ent.hit .card{animation:hitShake .28s}
+.ent.hit .card::after{content:"";position:absolute;inset:-3px;border-radius:10px;background:rgba(255,40,40,.45)}
+@keyframes hitShake{25%{transform:translateX(-5px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
+.ent.lunge .card{animation:lunge .45s}
+@keyframes lunge{40%{transform:translateY(16px) scale(1.08)}}
+.boltFlash{position:absolute;left:0;right:0;bottom:0;height:var(--ch);background:linear-gradient(transparent,rgba(160,220,255,.75),transparent);animation:boltF .45s forwards}
+.boltFlash.all{top:0;height:auto;background:rgba(170,225,255,.6)}
+@keyframes boltF{0%{opacity:0}30%{opacity:1}100%{opacity:0}}
+.float{position:absolute;transform:translate(-50%,-50%);font-weight:900;font-size:22px;white-space:nowrap;text-shadow:0 2px 0 #000,0 0 6px #000;animation:floatUp 1s forwards}
+.float.dmg{color:#ff5d4d}.float.gold{color:#ffe066}.float.blue{color:#9fe3ff}.float.big{font-size:30px}
+@keyframes floatUp{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}20%{opacity:1;transform:translate(-50%,-60%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-160%) scale(1)}}
+#banner{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.6);opacity:0;z-index:30;pointer-events:none;text-align:center;transition:all .25s;
+ background:linear-gradient(#ffcf3f,#f08a14);color:#4a2400;border:3px solid #fff1a8;border-radius:14px;padding:8px 18px;box-shadow:0 6px 0 #7a3c00,0 0 30px rgba(255,200,60,.6);min-width:70%}
+#banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#banner .t{font-size:26px;font-weight:900}
+#banner .s{font-size:12px;font-weight:700;margin-top:2px}
+#banner.red{background:linear-gradient(#ff6a55,#b3221a);color:#fff;border-color:#ffc2b8;box-shadow:0 6px 0 #5a0d08}
+
+/* hp */
+.hpRow{display:flex;align-items:center;gap:6px;padding:7px 8px 4px;background:linear-gradient(#5b4a26,#3d321b);border-top:3px solid #7b6a3c}
+.hpbar{position:relative;flex:1;height:24px;border-radius:12px;background:#1b1408;border:2px solid #a89257;overflow:hidden}
+#hpFill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#b9ff6b,#4fbf2a);transition:width .4s}
+#hpFill.low{background:linear-gradient(#ff9a6b,#d33a1f)}
+.hpbar.flash{animation:hpflash .5s}
+@keyframes hpflash{50%{box-shadow:0 0 0 4px #ff3b1f}}
+#hpText{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;color:#fff;text-shadow:0 1px 2px #000,0 0 3px #000}
+.badge{min-width:44px;height:26px;border-radius:13px;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:3px;padding:0 7px;background:#1b1408;border:2px solid #6b5a30;color:#776a4a}
+.badge.on{color:#fff;border-color:#9fe3ff;background:#1e4a6b}
+.badge.plus.on{border-color:#ffe066;background:#6b4a10}
+
+/* dice */
+.diceArea{position:relative;flex:1;min-height:calc(var(--ds)*2 + 56px);background:radial-gradient(ellipse at 50% 40%,#f3d488,#d7a94f 70%,#b98a35);touch-action:none;padding:10px 8px 6px;cursor:grab}
+#setsLine{height:20px;text-align:center;font-size:13px;font-weight:900;color:#5a3500;text-shadow:0 1px 0 #ffeec0}
+.diceGrid{display:grid;grid-template-columns:repeat(3,var(--ds));justify-content:center;gap:calc(var(--ds)*.28) calc(var(--ds)*.32);margin-top:6px}
+.die{position:relative;width:var(--ds);height:var(--ds);perspective:700px;cursor:pointer}
+.die.rolling{animation:hop 1s cubic-bezier(.2,.7,.3,1)}
+@keyframes hop{0%{transform:translateY(0)}25%{transform:translateY(-55px) scale(1.12)}55%{transform:translateY(6px) scale(.97)}75%{transform:translateY(-8px)}100%{transform:none}}
+.cube{position:absolute;inset:0;transform-style:preserve-3d;transition:transform 1s cubic-bezier(.15,.75,.25,1)}
+.face{position:absolute;inset:0;border-radius:16%;display:flex;align-items:center;justify-content:center;backface-visibility:hidden;
+ background:linear-gradient(145deg,#e4edf3 0%,#a9bccb 42%,#8299ad 58%,#cfdbe5 100%);border:2px solid #6f8598;box-shadow:inset 0 0 14px rgba(20,40,60,.45),inset 3px 3px 0 rgba(255,255,255,.5)}
+.face svg{width:72%;height:72%}
+.face.f0{transform:translateZ(calc(var(--ds)/2))}
+.face.f1{transform:rotateY(180deg) translateZ(calc(var(--ds)/2))}
+.face.f2{transform:rotateY(90deg) translateZ(calc(var(--ds)/2))}
+.face.f3{transform:rotateY(-90deg) translateZ(calc(var(--ds)/2))}
+.face.f4{transform:rotateX(90deg) translateZ(calc(var(--ds)/2))}
+.face.f5{transform:rotateX(-90deg) translateZ(calc(var(--ds)/2))}
+.die.matched .face{background:linear-gradient(145deg,#f4fbff,#bfe6ff 50%,#8fd0ff);border-color:#e9f8ff;box-shadow:0 0 18px #7fd6ff,inset 0 0 10px rgba(255,255,255,.8)}
+.die.locked::after{content:"🔒";position:absolute;right:-8px;top:-10px;font-size:18px;z-index:5;filter:drop-shadow(0 2px 1px #000)}
+.die.locked .face{background:linear-gradient(145deg,#fff3c4,#e9c35a 50%,#b8862a);border-color:#fff1a8}
+.die.locked{filter:drop-shadow(0 0 8px #ffd54a)}
+.die.nope{animation:hitShake .3s}
+.hint{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:11px;color:#6b4a12;font-weight:700;opacity:.8}
+
+/* controls */
+.controls{display:flex;gap:6px;padding:8px;background:#0b0f0c;align-items:center}
+.btn{border:0;border-radius:10px;font-weight:900;cursor:pointer;color:#fff;padding:10px 10px;font-size:13px;background:#33463a;box-shadow:0 3px 0 #111}
+.btn.on{background:#2b8a3e}
+.btn.roll{flex:1;font-size:18px;background:linear-gradient(#ffcf3f,#f08a14);color:#4a2400;box-shadow:0 4px 0 #7a3c00}
+.btn:disabled{opacity:.5}
+#toast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);background:#000c;padding:6px 12px;border-radius:8px;font-size:12px;opacity:0;transition:opacity .25s;z-index:50;pointer-events:none;white-space:nowrap}
+#toast.show{opacity:1}
+
+/* overlay */
+#deathOv{position:absolute;inset:0;background:rgba(80,0,0,.65);z-index:60;display:none;align-items:center;justify-content:center;flex-direction:column;text-align:center}
+#deathOv.show{display:flex;animation:fadeIn .3s}
+#deathOv .t{font-size:34px;font-weight:900;color:#ffdad4;text-shadow:0 3px 0 #000}
+#deathOv .s{font-size:15px;margin-top:8px}
+@keyframes fadeIn{from{opacity:0}}
+
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:100;padding:10px}
+.modal.show{display:flex}
+.panel{background:#16231a;border:2px solid #3d5a45;border-radius:12px;width:min(520px,100%);max-height:92vh;overflow:auto;padding:14px;font-size:13px;line-height:1.5;user-select:text}
+.panel h2{font-size:17px;margin-bottom:8px;color:#ffe27a}
+.panel h3{font-size:14px;margin:10px 0 4px;color:#9fe3a8}
+.panel ul{padding-left:18px}
+.panel textarea{width:100%;height:220px;background:#0b120d;color:#cfe;border:1px solid #3d5a45;border-radius:8px;font:11px/1.4 Consolas,monospace;padding:6px;user-select:text}
+.panel table{width:100%;border-collapse:collapse;margin-top:6px}
+.panel td{border-bottom:1px solid #2a3d2f;padding:3px 4px}
+.panel td:last-child{text-align:right;font-weight:700;color:#ffe27a}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.panel select{background:#0b120d;color:#fff;border:1px solid #3d5a45;border-radius:6px;padding:4px}
+.close{float:right}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top">
+    <div class="box"><span class="lbl">Số dư</span><b id="bal">0</b></div>
+    <div class="box betbox"><button id="betDn">−</button><div style="display:flex;flex-direction:column;line-height:1.1"><span class="lbl">Bet / swipe</span><b id="bet">1</b></div><button id="betUp">+</button></div>
+    <div class="grow"></div>
+    <div class="box"><span class="lbl">Thắng</span><b id="lastWin">0</b></div>
+  </div>
+
+  <div class="ladderWrap">
+    <div class="ladderHead"><span id="modeLbl">THANG NHÂN</span><span class="mulNow" id="mulNow">x1</span></div>
+    <div id="ladder"></div>
+    <div class="prog" id="prog"></div>
+  </div>
+
+  <div class="boardWrap" id="boardWrap">
+    <div class="frontLine"></div>
+    <div id="board"></div>
+    <div id="fxLayer"></div>
+    <div id="banner"><div class="t"></div><div class="s"></div></div>
+  </div>
+
+  <div class="hpRow">
+    <div class="badge" id="shieldBadge">🛡 0</div>
+    <div class="hpbar" id="hpbar"><div id="hpFill"></div><div id="hpText">10/10</div></div>
+    <div class="badge plus" id="plusBadge">✦ +0</div>
+  </div>
+
+  <div class="diceArea" id="diceArea">
+    <div id="setsLine"></div>
+    <div class="diceGrid" id="diceGrid"></div>
+    <div class="hint">Vuốt lên để tung · Chạm xúc xắc để khóa (giữ cho lượt sau)</div>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="autoBtn">AUTO</button>
+    <button class="btn" id="turboBtn">⚡</button>
+    <button class="btn roll" id="rollBtn">TUNG</button>
+    <button class="btn" id="cfgBtn">⚙</button>
+    <button class="btn" id="infoBtn">ℹ</button>
+  </div>
+  <div id="toast"></div>
+  <div id="deathOv"><div class="t">HẾT MÁU!</div><div class="s">Thang nhân reset về x1 · Hồi đầy 10 máu</div></div>
+</div>
+
+<!-- Rules -->
+<div class="modal" id="infoModal"><div class="panel">
+  <button class="btn close" data-close>✕</button>
+  <h2>Luật chơi – Magic Dice</h2>
+  <ul>
+    <li><b>Mỗi lần vuốt = 1 lần bet.</b> Tung 6 xúc xắc. Chạm vào xúc xắc để <b>khóa</b> – xúc xắc khóa giữ nguyên mặt ở lần tung sau (tối đa 5 viên).</li>
+    <li>Xúc xắc có 5 loại mặt: ⚔ Kiếm, ⚡ Sấm sét, 🛡 Khiên, ✦ Multiplier plus, ▢ Blank. Phải có <b>từ 3 mặt giống nhau</b> mới kích hoạt. Xúc xắc đã dùng để ăn bộ sẽ tự mở khóa và không khóa lại được trong lượt đó (chống "khóa bộ 3" vĩnh viễn).</li>
+    <li>⚔ <b>Kiếm</b>: từ 3 mặt trở lên, <b>mỗi kiếm = 1 dmg</b> (4 kiếm = 4 dmg) vào quái đang chọn (viền vàng, chạm quái hàng đầu để đổi mục tiêu). <b>Dmg thừa</b> đánh tiếp quái còn lại ở dòng đầu, hoặc dòng tiếp theo sau khi bảng tụt xuống.</li>
+    <li>⚡ <b>Sấm sét</b>: từ 3 mặt trở lên = <b>tiêu diệt toàn bộ quái</b> trên bàn.</li>
+    <li>🛡 <b>Khiên</b>: 3/4/5/6 mặt = chặn 1/2/3/4 dmg của quái trong lượt này.</li>
+    <li>✦ <b>Multiplier plus</b>: 3/4/5/6 mặt = +1/+2/+3/+5. Cộng dồn vào "Mult+" cho tới lần thắng kế tiếp thì dùng hết; mất khi hết máu.</li>
+    <li>Bàn quái 4 cột × 3 hàng (hé một chút hàng kế tiếp phía trên). Mỗi dòng có <b>1–2 quái</b>, có thể kèm 1 hòm vàng, ô trống là bụi cỏ. <b>Quái kiếm</b>: 2 HP, đánh 1 dmg, chỉ đánh khi ở hàng dưới cùng. <b>Quái cung</b>: 1 HP, đánh 1 dmg, đánh được từ hàng dưới cùng hoặc cách 1 ô (hàng thứ 2). <b>Rồng</b> (chiếm 2×2 ô): 4 HP, đánh 4 dmg, chỉ đánh khi ở hàng dưới cùng. Số đỏ trên quái = số lượt còn lại trước khi nó đánh (chỉ đếm khi trong tầm). Người chơi có 10 máu.</li>
+    <li>🧪 <b>Lọ máu</b> rơi xuống tới hàng dưới cùng thì tự dùng: hồi 3 máu (không vượt quá máu tối đa).</li>
+    <li>Quái chết sẽ biến mất. Khi dòng dưới cùng hết quái, <b>cả bảng tụt xuống 1 dòng (tumble)</b>, dòng mới xuất hiện từ trên. Hòm vàng rơi tới dòng dưới cùng thì tự mở: thưởng ngẫu nhiên <b>2x–10x bet</b>.</li>
+    <li><b>Payout = (thưởng quái + thưởng hòm) × (multiplier thang + Mult+)</b>. Multiplier dùng là mức đang đứng trước khi lên bậc trong lượt đó.</li>
+    <li><b>Thang nhân</b>: phá hết 1 dòng = leo 1 bậc. Hết máu → reset về x1.</li>
+    <li><b>Chế độ Combo x8</b> (đổi trong ⚙): mỗi dòng phá xong +1 combo (tối đa x8). Bị quái đánh trúng (sau khiên) là mất combo về x1.</li>
+  </ul>
+  <h3>Thứ tự xử lý 1 lượt</h3>
+  <p>Trừ bet → tung → tính bộ → khiên & Mult+ → Kiếm (tràn dmg) → Sấm sét → rơi/tumble & mở hòm → trả thưởng → lên bậc → quái tuyến đầu đếm lượt & tấn công → kiểm tra hết máu.</p>
+</div></div>
+
+<!-- Settings / Sim -->
+<div class="modal" id="cfgModal"><div class="panel">
+  <button class="btn close" data-close>✕</button>
+  <h2>Cấu hình & Simulation</h2>
+  <div class="row">Chế độ multiplier:
+    <select id="modeSel"><option value="ladder">Thang nhân (reset khi hết máu)</option><option value="combo">Combo max x8 (mất khi bị đánh)</option></select>
+  </div>
+  <h3>Config (JSON) – sửa rồi bấm Áp dụng</h3>
+  <textarea id="cfgText" spellcheck="false"></textarea>
+  <div class="row"><button class="btn on" id="applyCfg">Áp dụng & reset game</button><button class="btn" id="resetCfg">Về mặc định</button></div>
+  <h3>Simulation (auto-lock: giữ các cặp Kiếm / Sấm / Mult+ / Khiên)</h3>
+  <div class="row"><select id="simN"><option>10000</option><option selected>50000</option><option>200000</option></select>
+    <button class="btn on" id="simBtn">Chạy sim</button><span id="simStatus"></span></div>
+  <div id="simOut"></div>
+</div></div>
+
+<script>
+//ENGINE_START
+const DEFAULT_CFG = {
+  cols: 4, rows: 3, hpMax: 10, startBalance: 1000,
+  bets: [0.2, 0.5, 1, 2, 5, 10],
+  faces: ["sword", "sword", "bolt", "shield", "plus", "blank"],
+  swordDmg:    [0, 0, 0, 3, 4, 5, 6],
+  boltMin: 3,
+  shieldBlock: [0, 0, 0, 1, 2, 3, 4],
+  plusAdd:     [0, 0, 0, 1, 2, 3, 5],
+  reward: { knight: 0.6, archer: 0.4, dragon: 2 },
+  chest: [[2, 45], [3, 25], [5, 16], [8, 9], [10, 5]],
+  mode: "ladder",
+  ladder: [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10],
+  stepPoints: 1,
+  comboMax: 8,
+  twoMonsterChance: 0.45,
+  archerChance: 0.4,
+  dragonChance: 0.1,
+  spawnChest: 0.08,
+  spawnPotion: 0.07,
+  potionHeal: 3,
+  knight: { hp: 2, atk: 1, range: 1, cdMin: 2, cdMax: 3 },
+  archer: { hp: 1, atk: 1, range: 2, cdMin: 2, cdMax: 3 },
+  dragon: { hp: 4, atk: 4, range: 1, cdMin: 2, cdMax: 3, w: 2, h: 2 },
+  maxLock: 5
+};
+const isMon = e => e.type === "knight" || e.type === "archer" || e.type === "dragon";
+const isItem = e => e.type === "chest" || e.type === "potion";
+// range 1 = attacks only from the front row, range 2 = also from one row behind
+const inRange = (S, e) => isMon(e) && e.y < S.cfg[e.type].range;
+const rnd = Math.random;
+const ri = n => Math.floor(rnd() * n);
+const rr = (a, b) => a + ri(b - a + 1);
+
+function newState(cfg) {
+  const S = {
+    cfg, balance: cfg.startBalance, betIdx: Math.max(0, cfg.bets.indexOf(1)), hp: cfg.hpMax,
+    ents: [], nextId: 1,
+    dice: Array.from({ length: 6 }, () => ({ face: ri(cfg.faces.length), lock: false, used: false })),
+    ladderIdx: 0, combo: 1, progress: 0, plusBank: 0, shield: 0, targetId: null, lastWin: 0,
+    stats: { swipes: 0, bet: 0, win: 0, deaths: 0, winSwipes: 0, maxPay: 0, mulSum: 0, chestWin: 0, killWin: 0, kills: 0 }
+  };
+  for (let y = 0; y <= cfg.rows; y++) genRow(S, y, y > 0);
+  return S;
+}
+const betOf = S => S.cfg.bets[S.betIdx];
+function curMult(S) { return S.cfg.mode === "combo" ? S.combo : S.cfg.ladder[S.ladderIdx]; }
+
+function makeEnt(S, type, x, y) {
+  const C = S.cfg;
+  if (!isMon({ type })) return { id: S.nextId++, type, x, y, w: 1, h: 1, hp: 0, maxHp: 0 };
+  const t = C[type];
+  return { id: S.nextId++, type, x, y, w: t.w || 1, h: t.h || 1, hp: t.hp, maxHp: t.hp, atk: t.atk, cd: rr(t.cdMin, t.cdMax) };
+}
+const occupied = (S, x, y) => S.ents.some(e => x >= e.x && x < e.x + e.w && y >= e.y && y < e.y + e.h);
+// Each row (= 1 step) holds 1-2 monsters, maybe a chest / potion; empty cells get a grass bush.
+// A dragon (2x2) placed here also covers the next row up, which is generated later.
+function genRow(S, y, allowItems) {
+  const C = S.cfg, free = [...Array(C.cols).keys()].filter(x => !occupied(S, x, y));
+  const take = () => free.splice(ri(free.length), 1)[0];
+  let n = rnd() < C.twoMonsterChance ? 2 : 1;
+  if (free.length < C.cols) n = Math.min(n, 1);
+  for (let k = 0; k < n && free.length; k++) {
+    const pairs = free.filter(x => free.includes(x + 1));
+    if (allowItems && k === 0 && pairs.length && rnd() < C.dragonChance) {
+      const x = pairs[ri(pairs.length)];
+      free.splice(free.indexOf(x), 1); free.splice(free.indexOf(x + 1), 1);
+      S.ents.push(makeEnt(S, "dragon", x, y));
+    } else S.ents.push(makeEnt(S, rnd() < C.archerChance ? "archer" : "knight", take(), y));
+  }
+  if (allowItems && free.length && rnd() < C.spawnChest) S.ents.push(makeEnt(S, "chest", take(), y));
+  if (allowItems && free.length && rnd() < C.spawnPotion) S.ents.push(makeEnt(S, "potion", take(), y));
+  while (free.length) S.ents.push(makeEnt(S, "grass", take(), y));
+}
+const isFront = (S, e) => e.y === 0;
+function frontMonsters(S) { return S.ents.filter(e => e.y === 0 && isMon(e)).sort((a, b) => a.x - b.x); }
+function pickTarget(S) {
+  const t = S.ents.find(e => e.id === S.targetId);
+  if (t && isMon(t) && t.y === 0) return t;
+  return frontMonsters(S)[0] || null;
+}
+function pickChest(C) {
+  const tot = C.chest.reduce((s, c) => s + c[1], 0); let r = rnd() * tot;
+  for (const [m, w] of C.chest) { if ((r -= w) < 0) return m; }
+  return C.chest[C.chest.length - 1][0];
+}
+async function kill(S, e, R, fx) {
+  S.ents = S.ents.filter(x => x !== e);
+  for (let dx = 0; dx < e.w; dx++) for (let dy = 0; dy < e.h; dy++) S.ents.push(makeEnt(S, "grass", e.x + dx, e.y + dy));
+  const C = S.cfg, rw = C.reward[e.type] * betOf(S);
+  R.killWin += rw; R.kills++;
+  if (fx) await fx("kill", { e, reward: rw });
+}
+async function settle(S, R, fx) {
+  const C = S.cfg;
+  for (let it = 0; it < 50; it++) {
+    const items = S.ents.filter(e => isItem(e) && e.y === 0);
+    for (const c of items) {
+      S.ents = S.ents.filter(x => x !== c);
+      S.ents.push(makeEnt(S, "grass", c.x, c.y));
+      if (c.type === "potion") {
+        const heal = Math.min(C.potionHeal, C.hpMax - S.hp);
+        S.hp += heal; S.stats.healed = (S.stats.healed || 0) + heal;
+        if (fx) await fx("potion", { e: c, heal });
+        continue;
+      }
+      const m = pickChest(C); R.chestWin += m * betOf(S); R.chests.push(m);
+      if (fx) await fx("chest", { e: c, mult: m, amount: m * betOf(S) });
+    }
+    if (S.ents.some(e => e.y === 0 && isMon(e))) break;
+    // front row cleared -> whole board drops one row, new row enters above the peek row
+    genRow(S, C.rows + 1, true);
+    if (fx) await fx("spawn");
+    S.ents = S.ents.filter(e => e.y !== 0);
+    S.ents.forEach(e => e.y--); R.rows++;
+    if (fx) await fx("fall");
+  }
+}
+
+async function doSwipe(S, fx) {
+  const C = S.cfg, bet = betOf(S);
+  if (S.balance < bet) return null;
+  S.balance -= bet; S.stats.bet += bet; S.stats.swipes++; S.lastWin = 0;
+  // 1. roll
+  S.dice.forEach(d => { d.used = false; if (!d.lock) d.face = ri(C.faces.length); });
+  if (fx) await fx("roll");
+  // 2. sets
+  const cnt = {};
+  S.dice.forEach(d => { const s = C.faces[d.face]; cnt[s] = (cnt[s] || 0) + 1; });
+  const sets = Object.keys(cnt).filter(s => s !== "blank" && cnt[s] >= 3);
+  S.dice.forEach(d => { if (sets.includes(C.faces[d.face])) { d.used = true; d.lock = false; } });
+  const sw = C.swordDmg[cnt.sword || 0] || 0, bo = (cnt.bolt || 0) >= C.boltMin,
+        sh = C.shieldBlock[cnt.shield || 0] || 0, pl = C.plusAdd[cnt.plus || 0] || 0;
+  if (fx) await fx("sets", { cnt, sets, sw, bo, sh, pl });
+  const mul = curMult(S);
+  S.shield = sh; S.plusBank += pl;
+  const R = { killWin: 0, chestWin: 0, kills: 0, rows: 0, chests: [] };
+  // 3. sword (single target, overflow to the next one in the same column)
+  if (sw > 0) {
+    let rem = sw, tgt = pickTarget(S);
+    while (rem > 0 && tgt) {
+      const h = Math.min(rem, tgt.hp);
+      tgt.hp -= h; rem -= h;
+      if (fx) await fx("hit", { e: tgt, dmg: h, kind: "sword" });
+      if (tgt.hp <= 0) {
+        await kill(S, tgt, R, fx); await settle(S, R, fx);
+        tgt = pickTarget(S);
+      }
+    }
+  }
+  // 4. bolt: enough bolts wipe out every monster on the visible board
+  if (bo) {
+    const all = S.ents.filter(e => isMon(e) && e.y < C.rows);
+    if (fx) await fx("bolt", { targets: all });
+    all.forEach(e => e.hp = 0);
+    for (const e of all) await kill(S, e, R, fx);
+    await settle(S, R, fx);
+  }
+  // 5. payout
+  const base = R.killWin + R.chestWin; let pay = 0;
+  if (base > 0) {
+    const plus = S.plusBank; pay = base * (mul + plus); S.plusBank = 0;
+    S.balance += pay; S.lastWin = pay;
+    S.stats.win += pay; S.stats.winSwipes++; S.stats.maxPay = Math.max(S.stats.maxPay, pay / bet);
+    S.stats.killWin += R.killWin * (mul + plus); S.stats.chestWin += R.chestWin * (mul + plus);
+    S.stats.mulSum += mul + plus; S.stats.kills += R.kills;
+    if (fx) await fx("payout", { killWin: R.killWin, chestWin: R.chestWin, mul, plus, pay });
+  }
+  // 6. climb
+  if (R.rows > 0) {
+    S.progress += R.rows;
+    while (S.progress >= C.stepPoints) {
+      S.progress -= C.stepPoints;
+      if (C.mode === "combo") S.combo = Math.min(C.comboMax, S.combo + 1);
+      else if (S.ladderIdx < C.ladder.length - 1) S.ladderIdx++;
+      if (fx) await fx("step");
+    }
+    const atMax = C.mode === "combo" ? S.combo >= C.comboMax : S.ladderIdx >= C.ladder.length - 1;
+    if (atMax) S.progress = 0;
+  }
+  // 7. monsters on the front row count down and attack
+  const att = [];
+  for (const e of S.ents) if (inRange(S, e)) {
+    e.cd--; if (e.cd <= 0) { att.push(e); e.cd = rr(C[e.type].cdMin, C[e.type].cdMax); }
+  }
+  let dmg = att.reduce((s, e) => s + e.atk, 0);
+  const blocked = Math.min(S.shield, dmg); dmg -= blocked;
+  if (fx) await fx("attack", { att, dmg, blocked });
+  S.hp -= dmg; S.shield = 0;
+  if (dmg > 0 && C.mode === "combo" && S.hp > 0) { S.combo = 1; S.progress = 0; }
+  if (S.hp <= 0) {
+    S.stats.deaths++; S.hp = C.hpMax; S.ladderIdx = 0; S.combo = 1; S.progress = 0; S.plusBank = 0;
+    if (fx) await fx("death");
+  }
+  return { pay };
+}
+
+// Simple bot strategy (used by AUTO and the simulator): keep pairs, priority Sword > Bolt > Plus > Shield
+function autoLock(S) {
+  const C = S.cfg;
+  S.dice.forEach(d => d.lock = false);
+  let n = 0;
+  for (const sym of ["sword", "bolt", "plus", "shield"]) {
+    const ds = S.dice.filter(d => !d.used && C.faces[d.face] === sym);
+    if (ds.length >= 2 && n + ds.length <= C.maxLock) { ds.forEach(d => d.lock = true); n += ds.length; }
+  }
+}
+async function runSim(cfg, N, onProgress) {
+  const S = newState(cfg); S.balance = 1e15; S.betIdx = cfg.bets.indexOf(1) >= 0 ? cfg.bets.indexOf(1) : 0;
+  const buckets = { "0": 0, "<1x": 0, "1-2x": 0, "2-5x": 0, "5-10x": 0, "10-25x": 0, "25-50x": 0, "50x+": 0 };
+  for (let i = 0; i < N; i++) {
+    autoLock(S);
+    const r = await doSwipe(S, null), p = r.pay / betOf(S);
+    if (p === 0) buckets["0"]++; else if (p < 1) buckets["<1x"]++; else if (p < 2) buckets["1-2x"]++;
+    else if (p < 5) buckets["2-5x"]++; else if (p < 10) buckets["5-10x"]++; else if (p < 25) buckets["10-25x"]++;
+    else if (p < 50) buckets["25-50x"]++; else buckets["50x+"]++;
+    if (onProgress && i % 5000 === 4999) await onProgress(i + 1);
+  }
+  return { st: S.stats, buckets, N };
+}
+//ENGINE_END
+
+/* ================= UI ================= */
+const $ = s => document.querySelector(s);
+let CFG = JSON.parse(JSON.stringify(DEFAULT_CFG));
+let S, busy = false, auto = false, turbo = false, CW = 100, CH = 80, PEEK = 14;
+const sleep = ms => new Promise(r => setTimeout(r, ms * (turbo ? 0.35 : 1)));
+const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+const fmt = v => (Math.round(v * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fm = v => (Math.round(v * 100) / 100).toString();
+
+const ICON = {
+  sword: `<svg viewBox="0 0 100 100"><g transform="rotate(45 50 50)"><polygon points="50,4 59,17 59,62 41,62 41,17" fill="#1f3a57"/><polygon points="50,8 55,18 55,60 50,60" fill="#5b86ad"/><rect x="28" y="61" width="44" height="9" rx="4" fill="#1f3a57"/><rect x="45" y="70" width="10" height="17" fill="#1f3a57"/><circle cx="50" cy="91" r="6" fill="#1f3a57"/></g></svg>`,
+  bolt: `<svg viewBox="0 0 100 100"><polygon points="60,4 20,57 46,57 36,96 80,38 54,38 68,4" fill="#1f3a57"/><polygon points="58,10 30,52 50,52 44,80 70,43 50,43" fill="#4f7ea8"/></svg>`,
+  shield: `<svg viewBox="0 0 100 100"><path d="M50 6 L86 19 L82 57 Q76 83 50 95 Q24 83 18 57 L14 19 Z" fill="#1f3a57"/><path d="M50 14 L77 24 L74 55 Q69 75 50 85 Z" fill="#4f7ea8"/><path d="M30 40 L70 30 M28 55 L72 45 M32 70 L68 60" stroke="#1f3a57" stroke-width="5"/></svg>`,
+  plus: `<svg viewBox="0 0 100 100"><polygon points="50,5 62,36 95,38 69,58 78,92 50,73 22,92 31,58 5,38 38,36" fill="#c98a12" stroke="#6b4300" stroke-width="3"/><text x="50" y="64" text-anchor="middle" font-size="30" font-weight="900" fill="#fff" stroke="#6b4300" stroke-width="1.5" font-family="Arial">x+</text></svg>`,
+  blank: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="10" fill="none" stroke="#6f8598" stroke-width="3" opacity=".5"/></svg>`
+};
+const SYM = { sword: "⚔ Kiếm", bolt: "⚡ Sấm", shield: "🛡 Khiên", plus: "✦ Mult+" };
+const CHEST_SVG = `<svg viewBox="0 0 100 100"><rect x="10" y="44" width="80" height="48" rx="6" fill="#c0262f" stroke="#5a0c10" stroke-width="3"/><path d="M10 46 Q10 14 50 14 Q90 14 90 46 Z" fill="#f3c33a" stroke="#7a5200" stroke-width="3"/><rect x="10" y="40" width="80" height="10" fill="#f3c33a" stroke="#7a5200" stroke-width="3"/><rect x="40" y="48" width="20" height="22" rx="4" fill="#f3c33a" stroke="#7a5200" stroke-width="3"/><circle cx="50" cy="57" r="3.5" fill="#5a0c10"/><rect x="48.5" y="58" width="3" height="7" fill="#5a0c10"/><circle cx="22" cy="22" r="8" fill="#f3c33a" stroke="#7a5200" stroke-width="2"/><circle cx="78" cy="22" r="8" fill="#f3c33a" stroke="#7a5200" stroke-width="2"/></svg>`;
+// Placeholder art – swap each value for e.g. `<img src="assets/knight.png">`
+const ART = {
+  knight: `<svg viewBox="0 0 100 100"><path d="M22 42 Q22 16 46 16 Q70 16 70 42 L70 78 L22 78 Z" fill="#9aa6b2" stroke="#3a4450" stroke-width="3"/><rect x="30" y="38" width="32" height="12" rx="4" fill="#1d232a"/><circle cx="38" cy="44" r="4" fill="#ffd93b"/><circle cx="54" cy="44" r="4" fill="#ffd93b"/><path d="M18 78 L74 78 L78 94 L14 94 Z" fill="#5f6b77" stroke="#3a4450" stroke-width="3"/><path d="M74 8 L84 12 L58 66 L52 62 Z" fill="#dfe6ec" stroke="#3a4450" stroke-width="3"/><rect x="44" y="60" width="22" height="7" rx="2" transform="rotate(28 55 63)" fill="#6b4a2a" stroke="#3a2a14" stroke-width="2"/></svg>`,
+  archer: `<svg viewBox="0 0 100 100"><path d="M18 94 Q18 30 48 14 Q78 30 78 94 Z" fill="#3d6f8f" stroke="#1d3a4d" stroke-width="3"/><rect x="32" y="36" width="32" height="28" rx="6" fill="#efe9dc" stroke="#6b6250" stroke-width="2"/><circle cx="41" cy="48" r="4" fill="#222"/><circle cx="55" cy="48" r="4" fill="#222"/><path d="M80 14 Q98 50 80 86" fill="none" stroke="#8a5a2b" stroke-width="5"/><line x1="80" y1="14" x2="80" y2="86" stroke="#eee" stroke-width="1.5"/><line x1="36" y1="60" x2="92" y2="50" stroke="#5a3a1a" stroke-width="3"/><polygon points="94,50 84,45 85,54" fill="#ccc"/></svg>`,
+  dragon: `<svg viewBox="0 0 100 100"><path d="M6 42 L30 28 L26 56 Z M94 42 L70 28 L74 56 Z" fill="#7a1a14" stroke="#3a0805" stroke-width="2"/><path d="M34 22 L26 4 L44 18 M66 22 L74 4 L56 18" fill="#f3d488" stroke="#5a3a00" stroke-width="2"/><path d="M28 30 Q50 8 72 30 L78 70 Q50 96 22 70 Z" fill="#d23a22" stroke="#5a0d08" stroke-width="3"/><ellipse cx="40" cy="44" rx="6" ry="5" fill="#ffd93b"/><ellipse cx="60" cy="44" rx="6" ry="5" fill="#ffd93b"/><circle cx="40" cy="45" r="2.5" fill="#222"/><circle cx="60" cy="45" r="2.5" fill="#222"/><path d="M34 64 Q50 78 66 64" stroke="#5a0d08" stroke-width="3" fill="#7a1a14"/><path d="M40 66 L42 72 L45 68 M55 68 L58 72 L60 66" fill="#fff"/></svg>`,
+  potion: `<svg viewBox="0 0 100 100"><rect x="40" y="8" width="20" height="12" rx="3" fill="#8a5a2b" stroke="#4a2a10" stroke-width="2"/><path d="M42 20 L58 20 L58 34 Q80 44 78 66 Q76 92 50 92 Q24 92 22 66 Q20 44 42 34 Z" fill="rgba(255,255,255,.35)" stroke="#5a3a3a" stroke-width="3"/><path d="M25 60 Q50 52 75 60 Q75 88 50 88 Q25 88 25 60 Z" fill="#e5232f"/><circle cx="37" cy="48" r="5" fill="rgba(255,255,255,.7)"/></svg>`,
+  grass: `<svg viewBox="0 0 100 60"><ellipse cx="50" cy="52" rx="40" ry="7" fill="rgba(0,0,0,.25)"/><path d="M12 52 Q16 22 32 34 Q34 8 52 26 Q60 4 70 28 Q86 16 88 52 Z" fill="#3f8a2e" stroke="#245a1a" stroke-width="3"/><path d="M26 48 Q32 32 44 42 M56 46 Q62 30 74 42" stroke="#7cc65a" stroke-width="3" fill="none"/></svg>`
+};
+// cube rotation (rotateX, rotateY) that brings face i to the front
+const FACE_ROT = [[0, 0], [0, 180], [0, -90], [0, 90], [-90, 0], [90, 0]];
+
+function layout() {
+  const aw = Math.min(430, window.innerWidth);
+  CW = (aw - 16) / CFG.cols;
+  CH = Math.max(56, Math.min(CW * 0.9, (window.innerHeight - 420) / CFG.rows));
+  PEEK = Math.round(CH * 0.18);
+  const ds = Math.max(54, Math.min(84, aw / 4.8, (window.innerHeight - 140 - CH * CFG.rows - PEEK - 150) / 2.3));
+  const r = document.documentElement.style;
+  r.setProperty("--aw", aw + "px"); r.setProperty("--cw", CW + "px"); r.setProperty("--ch", CH + "px"); r.setProperty("--peek", PEEK + "px");
+  r.setProperty("--rows", CFG.rows); r.setProperty("--ds", ds + "px");
+  render();
+}
+
+let diceEls = [];
+function buildDice() {
+  const g = $("#diceGrid"); g.innerHTML = ""; diceEls = [];
+  S.dice.forEach((d, i) => {
+    const root = document.createElement("div"); root.className = "die"; root.dataset.i = i;
+    const cube = document.createElement("div"); cube.className = "cube";
+    CFG.faces.forEach((f, fi) => { const fc = document.createElement("div"); fc.className = "face f" + fi; fc.innerHTML = ICON[f] || ""; cube.appendChild(fc); });
+    root.appendChild(cube); g.appendChild(root);
+    d.sx = 0; d.sy = 0; d.tz = rnd() * 16 - 8;
+    const [ax, ay] = FACE_ROT[d.face];
+    cube.style.transition = "none";
+    cube.style.transform = `rotateZ(${d.tz}deg) rotateX(${ax}deg) rotateY(${ay}deg)`;
+    requestAnimationFrame(() => cube.style.transition = "");
+    diceEls.push({ root, cube });
+  });
+}
+
+const entEls = new Map();
+function render() {
+  if (!S) return;
+  $("#bal").textContent = fmt(S.balance);
+  $("#bet").textContent = fm(betOf(S));
+  $("#lastWin").textContent = fmt(S.lastWin);
+  // ladder
+  const lad = $("#ladder"), combo = CFG.mode === "combo";
+  const vals = combo ? Array.from({ length: CFG.comboMax }, (_, i) => i + 1) : CFG.ladder;
+  const cur = combo ? S.combo - 1 : S.ladderIdx;
+  if (lad.children.length !== vals.length) lad.innerHTML = vals.map(v => `<div class="chip">x${v}</div>`).join("");
+  [...lad.children].forEach((c, i) => c.className = "chip" + (i < cur ? " done" : "") + (i === cur ? " cur" : ""));
+  $("#modeLbl").textContent = combo ? "COMBO (max x" + CFG.comboMax + ")" : "THANG NHÂN";
+  const mul = curMult(S);
+  $("#mulNow").innerHTML = S.plusBank ? `x${mul} <span>+${S.plusBank}</span> = x${fm(mul + S.plusBank)}` : `x${mul}`;
+  const pg = $("#prog"); pg.style.display = CFG.stepPoints > 1 ? "flex" : "none";
+  if (pg.children.length !== CFG.stepPoints) pg.innerHTML = "<i></i>".repeat(CFG.stepPoints);
+  [...pg.children].forEach((c, i) => c.className = i < S.progress ? "on" : "");
+  // hp
+  const hp = Math.max(0, S.hp);
+  $("#hpFill").style.width = (hp / CFG.hpMax * 100) + "%";
+  $("#hpFill").className = hp <= 3 ? "low" : "";
+  $("#hpText").textContent = hp + "/" + CFG.hpMax;
+  $("#shieldBadge").textContent = "🛡 " + S.shield; $("#shieldBadge").className = "badge" + (S.shield ? " on" : "");
+  $("#plusBadge").textContent = "✦ +" + S.plusBank; $("#plusBadge").className = "badge plus" + (S.plusBank ? " on" : "");
+  // board
+  const board = $("#board"), live = new Set();
+  const tgt = pickTarget(S);
+  for (const e of S.ents) {
+    live.add(e.id);
+    let el = entEls.get(e.id);
+    if (!el) {
+      el = document.createElement("div"); el.className = "ent"; el.dataset.id = e.id;
+      el.style.setProperty("--w", e.w); el.style.setProperty("--h", e.h);
+      el.innerHTML = e.type === "chest" ? `<div class="card chest">${CHEST_SVG}</div>`
+        : !isMon(e) ? `<div class="card ${e.type}">${ART[e.type]}</div>`
+        : `<div class="card c-${e.type}"><div class="art">${ART[e.type]}</div><div class="hearts"></div><div class="cd"></div><div class="atkTag">${e.type === "archer" ? "🏹" : "⚔"}${e.atk}</div></div>`;
+      board.appendChild(el); entEls.set(e.id, el);
+      if (!isMon(e)) el.classList.add(e.type);
+    }
+    el.style.left = (e.x * CW) + "px";
+    el.style.top = (PEEK + (CFG.rows - e.y - e.h) * CH) + "px";
+    if (isMon(e)) {
+      const act = inRange(S, e);
+      el.querySelector(".hearts").textContent = "❤".repeat(Math.max(0, e.hp)) + "🖤".repeat(Math.max(0, e.maxHp - Math.max(0, e.hp)));
+      const cd = el.querySelector(".cd"); cd.textContent = e.cd; cd.className = "cd" + (act && e.cd <= 1 ? " danger" : "");
+      el.classList.toggle("target", e === tgt);
+      el.classList.toggle("inactive", !act);
+    }
+  }
+  for (const [id, el] of entEls) if (!live.has(id)) {
+    entEls.delete(id); el.classList.add("dying"); setTimeout(() => el.remove(), 320);
+  }
+  // dice
+  S.dice.forEach((d, i) => {
+    const el = diceEls[i]; if (!el) return;
+    el.root.classList.toggle("locked", d.lock);
+    el.root.classList.toggle("matched", d.used);
+  });
+  $("#rollBtn").disabled = busy && !auto;
+}
+
+function entCenter(e) { return [(e.x + e.w / 2) * CW, PEEK + (CFG.rows - e.y - e.h / 2) * CH]; }
+function sparks(x, y, n, color) {
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement("div"), a = rnd() * Math.PI * 2, dist = 18 + rnd() * CH * 0.55;
+    p.className = "spark"; p.style.left = x + "px"; p.style.top = y + "px";
+    p.style.setProperty("--c", color);
+    p.style.setProperty("--dx", Math.cos(a) * dist + "px"); p.style.setProperty("--dy", Math.sin(a) * dist + "px");
+    $("#fxLayer").appendChild(p); setTimeout(() => p.remove(), 600);
+  }
+}
+function slashFx(x, y, dmg) {
+  for (let i = 0; i < Math.min(dmg, 3); i++) {
+    const s = document.createElement("div"); s.className = "slash";
+    s.style.left = x + "px"; s.style.top = y + "px";
+    s.style.setProperty("--r", (i % 2 ? 35 : -35) + rnd() * 16 - 8 + "deg");
+    s.style.animationDelay = i * 70 + "ms";
+    $("#fxLayer").appendChild(s); setTimeout(() => s.remove(), 400 + i * 70);
+  }
+  sparks(x, y, 8 + dmg * 3, "#fff3b0");
+}
+function floatText(x, y, txt, cls) {
+  const f = document.createElement("div"); f.className = "float " + (cls || ""); f.textContent = txt;
+  f.style.left = x + "px"; f.style.top = y + "px"; $("#fxLayer").appendChild(f);
+  setTimeout(() => f.remove(), 1000);
+}
+function banner(t, s, red) {
+  const b = $("#banner"); b.querySelector(".t").textContent = t; b.querySelector(".s").textContent = s || "";
+  b.classList.toggle("red", !!red); b.classList.add("show");
+}
+const hideBanner = () => $("#banner").classList.remove("show");
+let toastT;
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 1600); }
+
+async function fx(type, d) {
+  render();
+  switch (type) {
+    case "roll": {
+      $("#setsLine").textContent = "";
+      S.dice.forEach((dd, i) => {
+        if (dd.lock) return;
+        const el = diceEls[i], [ax, ay] = FACE_ROT[dd.face];
+        dd.sx += (2 + ri(2)) * 360; dd.sy += (1 + ri(2)) * 360; dd.tz = rnd() * 20 - 10;
+        el.cube.style.transform = `rotateZ(${dd.tz}deg) rotateX(${dd.sx + ax}deg) rotateY(${dd.sy + ay}deg)`;
+        el.root.classList.remove("rolling"); void el.root.offsetWidth; el.root.classList.add("rolling");
+      });
+      return sleep(1050);
+    }
+    case "sets": {
+      const parts = d.sets.map(s => {
+        const n = d.cnt[s];
+        const eff = s === "sword" ? d.sw + " dmg" : s === "bolt" ? "diệt toàn bộ" : s === "shield" ? "chặn " + d.sh : "+" + d.pl;
+        return `${SYM[s]} x${n} → ${eff}`;
+      });
+      $("#setsLine").textContent = parts.length ? parts.join("  ·  ") : "Không có bộ 3";
+      return sleep(parts.length ? 750 : 350);
+    }
+    case "hit": {
+      const el = entEls.get(d.e.id); if (el) { el.classList.remove("hit"); void el.offsetWidth; el.classList.add("hit"); setTimeout(() => el.classList.remove("hit"), 300); }
+      const [x, y] = entCenter(d.e);
+      slashFx(x, y, d.dmg);
+      floatText(x, y, "-" + d.dmg, "dmg");
+      return sleep(320);
+    }
+    case "kill": { const [x, y] = entCenter(d.e); floatText(x, y - 10, "+" + fm(d.reward), "gold"); return sleep(220); }
+    case "fall": return sleep(380);
+    case "spawn": return frame();
+    case "chest": {
+      const [x, y] = entCenter(d.e); floatText(x, y, "🎁 " + d.mult + "x", "gold big");
+      banner("HÒM VÀNG " + d.mult + "x", "+" + fmt(d.amount) + " (chưa nhân)");
+      await sleep(850); hideBanner(); return sleep(150);
+    }
+    case "potion": {
+      const [x, y] = entCenter(d.e);
+      sparks(x, y, 14, "#ff7a86");
+      floatText(x, y, d.heal ? "+" + d.heal + " ❤" : "Máu đầy", "heal big");
+      return sleep(650);
+    }
+    case "bolt": {
+      const f = document.createElement("div"); f.className = "boltFlash all"; $("#fxLayer").appendChild(f); setTimeout(() => f.remove(), 500);
+      $("#app").classList.remove("shake"); void $("#app").offsetWidth; $("#app").classList.add("shake");
+      d.targets.forEach(e => { const [x, y] = entCenter(e); sparks(x, y, 12, "#9fe3ff"); floatText(x, y, "⚡", "blue"); });
+      return sleep(550);
+    }
+    case "payout": {
+      const parts = [];
+      if (d.killWin) parts.push("quái " + fm(d.killWin));
+      if (d.chestWin) parts.push("hòm " + fm(d.chestWin));
+      banner("THẮNG " + fmt(d.pay), `(${parts.join(" + ")}) × (x${d.mul}${d.plus ? " + " + d.plus : ""})`);
+      await sleep(1250); hideBanner(); return sleep(150);
+    }
+    case "step": {
+      const lad = $("#ladder"), i = CFG.mode === "combo" ? S.combo - 1 : S.ladderIdx, c = lad.children[i];
+      if (c) { c.classList.remove("pulse"); void c.offsetWidth; c.classList.add("pulse"); }
+      toast("LÊN BẬC! x" + curMult(S));
+      return sleep(450);
+    }
+    case "attack": {
+      if (!d.att.length) return sleep(120);
+      d.att.forEach(e => { const el = entEls.get(e.id); if (el) { el.classList.remove("lunge"); void el.offsetWidth; el.classList.add("lunge"); setTimeout(() => el.classList.remove("lunge"), 460); } });
+      await sleep(220);
+      const hb = $("#hpbar"), bx = hb.offsetLeft + hb.offsetWidth / 2;
+      if (d.dmg > 0) {
+        $("#app").classList.remove("shake"); void $("#app").offsetWidth; $("#app").classList.add("shake");
+        hb.classList.remove("flash"); void hb.offsetWidth; hb.classList.add("flash");
+        floatText(bx, CH * CFG.rows - 10, "-" + d.dmg + " ❤", "dmg big");
+      }
+      if (d.blocked) floatText(bx - 70, CH * CFG.rows - 30, "🛡 chặn " + d.blocked, "blue");
+      return sleep(550);
+    }
+    case "death": {
+      $("#deathOv").classList.add("show"); await sleep(1500); $("#deathOv").classList.remove("show"); return;
+    }
+  }
+}
+
+async function play() {
+  if (busy) return;
+  if (S.balance < betOf(S)) { toast("Không đủ số dư"); auto = false; updAuto(); return; }
+  busy = true; render();
+  await doSwipe(S, fx);
+  busy = false; render();
+}
+async function autoLoop() {
+  while (auto) {
+    autoLock(S); render(); await sleep(250);
+    await play();
+    await sleep(250);
+  }
+}
+function updAuto() { $("#autoBtn").classList.toggle("on", auto); }
+function toggleLock(i) {
+  if (busy) return;
+  const d = S.dice[i], el = diceEls[i].root;
+  const nope = msg => { el.classList.remove("nope"); void el.offsetWidth; el.classList.add("nope"); toast(msg); };
+  if (d.used) return nope("Xúc xắc vừa dùng để ăn bộ – không thể khóa");
+  if (!d.lock && S.dice.filter(x => x.lock).length >= CFG.maxLock) return nope("Tối đa khóa " + CFG.maxLock + " viên");
+  d.lock = !d.lock; render();
+}
+
+// input
+let pd = null;
+$("#diceArea").addEventListener("pointerdown", e => { pd = { x: e.clientX, y: e.clientY, t: e.target }; });
+window.addEventListener("pointerup", e => {
+  if (!pd) return; const p = pd; pd = null;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  if (Math.hypot(dx, dy) < 12) { const die = p.t.closest && p.t.closest(".die"); if (die) toggleLock(+die.dataset.i); return; }
+  if (dy < -30 || Math.abs(dx) > 60) play();
+});
+$("#board").addEventListener("click", e => {
+  if (busy) return;
+  const el = e.target.closest(".ent"); if (!el) return;
+  const ent = S.ents.find(x => x.id === +el.dataset.id);
+  if (!ent || !isMon(ent)) return;
+  if (!isFront(S, ent)) return toast("Chỉ chọn được quái ở tuyến đầu");
+  S.targetId = ent.id; render();
+});
+$("#rollBtn").onclick = play;
+$("#autoBtn").onclick = () => { auto = !auto; updAuto(); if (auto) autoLoop(); };
+$("#turboBtn").onclick = () => { turbo = !turbo; $("#turboBtn").classList.toggle("on", turbo); };
+$("#betUp").onclick = () => { if (!busy && S.betIdx < CFG.bets.length - 1) { S.betIdx++; render(); } };
+$("#betDn").onclick = () => { if (!busy && S.betIdx > 0) { S.betIdx--; render(); } };
+document.addEventListener("keydown", e => { if (e.code === "Space" && !$(".modal.show")) { e.preventDefault(); play(); } });
+$("#infoBtn").onclick = () => $("#infoModal").classList.add("show");
+$("#cfgBtn").onclick = () => { $("#cfgText").value = JSON.stringify(CFG, null, 1); $("#modeSel").value = CFG.mode; $("#cfgModal").classList.add("show"); };
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest(".modal").classList.remove("show"));
+document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", e => { if (e.target === m) m.classList.remove("show"); }));
+$("#modeSel").onchange = () => {
+  try { const c = JSON.parse($("#cfgText").value); c.mode = $("#modeSel").value; $("#cfgText").value = JSON.stringify(c, null, 1); } catch (e) {}
+};
+$("#applyCfg").onclick = () => {
+  try { const c = JSON.parse($("#cfgText").value); c.mode = $("#modeSel").value; CFG = c; startGame(); $("#cfgModal").classList.remove("show"); toast("Đã áp dụng config"); }
+  catch (e) { alert("JSON lỗi: " + e.message); }
+};
+$("#resetCfg").onclick = () => { $("#cfgText").value = JSON.stringify(DEFAULT_CFG, null, 1); $("#modeSel").value = DEFAULT_CFG.mode; };
+$("#simBtn").onclick = async () => {
+  let c; try { c = JSON.parse($("#cfgText").value); c.mode = $("#modeSel").value; } catch (e) { return alert("JSON lỗi"); }
+  const N = +$("#simN").value; $("#simBtn").disabled = true; $("#simOut").innerHTML = "";
+  const t0 = performance.now();
+  const r = await runSim(c, N, async n => { $("#simStatus").textContent = n + " / " + N; await new Promise(z => setTimeout(z, 0)); });
+  const st = r.st, pct = v => (v * 100).toFixed(2) + "%";
+  let h = `<table>
+   <tr><td>Số lượt (swipe)</td><td>${N.toLocaleString()}</td></tr>
+   <tr><td><b>RTP</b></td><td>${pct(st.win / st.bet)}</td></tr>
+   <tr><td>— từ quái</td><td>${pct(st.killWin / st.bet)}</td></tr>
+   <tr><td>— từ hòm vàng</td><td>${pct(st.chestWin / st.bet)}</td></tr>
+   <tr><td>Hit rate (lượt có thắng)</td><td>${pct(st.winSwipes / N)}</td></tr>
+   <tr><td>Hệ số TB khi thắng</td><td>x${(st.mulSum / Math.max(1, st.winSwipes)).toFixed(2)}</td></tr>
+   <tr><td>Quái hạ / 100 lượt</td><td>${(st.kills / N * 100).toFixed(1)}</td></tr>
+   <tr><td>Hết máu / 100 lượt</td><td>${(st.deaths / N * 100).toFixed(2)}</td></tr>
+   <tr><td>Thắng lớn nhất</td><td>${st.maxPay.toFixed(1)}x</td></tr></table><h3>Phân phối thắng / lượt</h3><table>`;
+  for (const k in r.buckets) h += `<tr><td>${k}</td><td>${pct(r.buckets[k] / N)}</td></tr>`;
+  h += "</table>";
+  $("#simOut").innerHTML = h; $("#simStatus").textContent = ((performance.now() - t0) / 1000).toFixed(1) + "s";
+  $("#simBtn").disabled = false;
+};
+
+function startGame() {
+  auto = false; updAuto();
+  S = newState(CFG);
+  $("#board").innerHTML = ""; entEls.clear();
+  $("#ladder").innerHTML = ""; $("#prog").innerHTML = "";
+  buildDice(); layout();
+}
+window.addEventListener("resize", layout);
+startGame();
+</script>
+</body>
+</html>
